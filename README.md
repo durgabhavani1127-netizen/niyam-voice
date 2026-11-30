@@ -1,6 +1,4 @@
-# Screenshot Perfect
-
-Implement exactly the screenshot and nothing else
+# niyam-voice
 
 This project was built with [Lovable](https://lovable.dev).
 
