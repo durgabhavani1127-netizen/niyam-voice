@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   captureFields,
   classify,
+  demos,
   freshSession,
   normalizeAmount,
   normalizeField,
@@ -11,7 +12,7 @@ import {
   severity,
   type Session,
 } from "./engine";
-import { reportSummary } from "./copy";
+import { copy, reportSummary } from "./copy";
 
 describe("Local safety classification", () => {
   it("classifies CBI digital arrest into the fixed fake-officer category", () =>
@@ -22,6 +23,34 @@ describe("Local safety classification", () => {
     expect(classify("FedEx parcel customs fee")).toBe("parcel_or_courier"));
   it("never invents categories for an unknown situation", () =>
     expect(classify("Someone sent a message about a prize")).toBe("other_or_unsure"));
+  it("uses first-person user transcripts for all 3 demo samples and classifies each accurately", () => {
+    expect(copy.en.samples).toBe("DEMO: TEST AS A USER");
+    expect(demos).toEqual([
+      {
+        category: "digital_arrest_or_fake_officer",
+        text: "Koi khud ko CBI officer bol raha hai, digital arrest ki dhamki de raha hai aur paise maang raha hai.",
+        locale: "hi-IN",
+      },
+      {
+        category: "parcel_or_courier",
+        text: "FedEx parcel lo drugs unnai ani evaro video call chesi money adugutunnaru.",
+        locale: "te-IN",
+      },
+      {
+        category: "bank_kyc_or_otp",
+        text: "Someone called saying my SBI account will be blocked and asked me to share an OTP.",
+        locale: "en-IN",
+      },
+    ]);
+    for (const demo of demos) {
+      expect(classify(demo.text)).toBe(demo.category);
+      const next = sessionReducer(freshSession(), { type: "input", text: demo.text });
+      expect(next.heard).toBe(demo.text);
+      expect(next.category).toBe(demo.category);
+      expect(next.step).toBe("verify");
+      expect(next.question).toBe(0);
+    }
+  });
   it.each([
     "outside my house",
     "They will kill me",
@@ -44,7 +73,7 @@ describe("Local safety classification", () => {
   });
 });
 
-describe("Verification and severity", () => {
+describe("Verification, step navigation, and severity", () => {
   it.each(["yes", "haan", "हाँ", "avunu", "అవును"])("accepts affirmative %s", (value) =>
     expect(parseYesNo(value)).toBe(true),
   );
@@ -63,6 +92,35 @@ describe("Verification and severity", () => {
     expect(state.question).toBe(2);
     expect(state.step).toBe("verify");
     state = sessionReducer(state, { type: "answer", value: false });
+    expect(state.step).toBe("guidance");
+    expect(state.answers).toEqual([true, false, false]);
+  });
+  it("supports top step navigation across Assess, Action, Alert, and Report while preserving answers", () => {
+    let state = sessionReducer(freshSession(), {
+      type: "input",
+      text: demos[0]!.text,
+    });
+    state = sessionReducer(state, { type: "answer", value: true });
+    state = sessionReducer(state, { type: "answer", value: false });
+    state = sessionReducer(state, { type: "answer", value: false });
+    expect(state.step).toBe("guidance");
+
+    // Navigate to 3. Alert
+    state = sessionReducer(state, { type: "navigate", tab: 2 });
+    expect(state.step).toBe("family");
+
+    // Navigate to 4. Report
+    state = sessionReducer(state, { type: "navigate", tab: 3 });
+    expect(state.step).toBe("capture");
+
+    // Navigate back to 1. Assess to review earlier answers
+    state = sessionReducer(state, { type: "navigate", tab: 0 });
+    expect(state.step).toBe("verify");
+    expect(state.question).toBe(0);
+    expect(state.answers).toEqual([true, false, false]);
+
+    // Navigate back to 2. Action
+    state = sessionReducer(state, { type: "navigate", tab: 1 });
     expect(state.step).toBe("guidance");
     expect(state.answers).toEqual([true, false, false]);
   });
@@ -104,9 +162,9 @@ describe("Confirmed incident capture", () => {
     else expect(normalizeField("caller", text)).toBe("9876543210");
   });
   it("converts Telugu spoken digits to phone digits", () =>
-    expect(
-      normalizeField("caller", "తొమ్మిది ఎనిమిది ఏడు ఆరు ఐదు నాలుగు మూడు రెండు ఒకటి సున్నా"),
-    ).toBe("9876543210"));
+    expect(normalizeField("caller", "తొమ్మిది ఎనిమిది ఏడు ఆరు ఐదు నాలుగు మూడు రెండు ఒకటి సున్నా")).toBe(
+      "9876543210",
+    ));
   it("converts Devanagari and Telugu numerals to digits", () => {
     expect(normalizeField("caller", "९८७६५४३२१०")).toBe("9876543210");
     expect(normalizeField("caller", "౯౮౭౬౫౪౩౨౧౦")).toBe("9876543210");

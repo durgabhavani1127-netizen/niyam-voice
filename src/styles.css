@@ -330,6 +330,69 @@
 .step-enter {
   animation: step-in 0.25s ease-out;
 }
+.step-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--secondary);
+}
+.step-tab {
+  min-height: 30px;
+  padding: 4px 6px;
+  border-radius: calc(var(--radius) - 2px);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  background: transparent;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.step-tab:hover:not(:disabled) {
+  color: var(--foreground);
+}
+.step-tab[data-active="true"] {
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: 0 1px 2px oklch(0.208 0.042 265.755 / 0.06);
+}
+.sources-accordion {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+.sources-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--foreground);
+  background: transparent;
+  text-align: left;
+}
+.sources-trigger:hover {
+  background: var(--secondary);
+}
+.source-card {
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--background);
+  padding: 12px 14px;
+}
 @keyframes step-in {
   from {
     opacity: 0;

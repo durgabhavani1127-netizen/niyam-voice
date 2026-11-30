@@ -1,13 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
-  ArrowDownLeft,
   ArrowRight,
   ArrowUp,
   AudioLines,
   BadgeCheck,
+  BookOpen,
   Check,
   CheckCheck,
+  ChevronDown,
   ChevronRight,
   Clipboard,
   FileText,
@@ -17,7 +18,6 @@ import {
   Phone,
   Play,
   RotateCcw,
-  Shield,
   ShieldAlert,
   ShieldCheck,
   Square,
@@ -36,8 +36,9 @@ import {
   sessionReducer,
   severity,
   type Language,
+  type StepTab,
 } from "@/lib/niyam/engine";
-import { categoryName, categoryOrder, copy, locales, reportSummary } from "@/lib/niyam/copy";
+import { categoryOrder, copy, reportSummary } from "@/lib/niyam/copy";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -79,15 +80,39 @@ function ShieldMark() {
     </svg>
   );
 }
-function StepProgress({ current, total }: { current: number; total: number }) {
+function StepProgress({
+  current,
+  total,
+  onSelect,
+}: {
+  current: number;
+  total: number;
+  onSelect?: (index: number) => void;
+}) {
   return (
-    <div className="flex items-center gap-1.5" aria-hidden="true">
-      {Array.from({ length: total }, (_, i) => (
-        <span
-          key={i}
-          className={`h-1 w-5 rounded-full ${i < current ? "bg-accent" : "bg-border"}`}
-        />
-      ))}
+    <div className="flex items-center gap-1.5" aria-hidden={onSelect ? undefined : "true"}>
+      {Array.from({ length: total }, (_, i) =>
+        onSelect ? (
+          <button
+            key={i}
+            type="button"
+            onClick={() => onSelect(i)}
+            aria-label={`Question ${i + 1}`}
+            className={`h-1.5 w-6 rounded-full transition-colors ${
+              i + 1 === current
+                ? "bg-accent"
+                : i + 1 < current
+                  ? "bg-accent/55 hover:bg-accent"
+                  : "bg-border hover:bg-muted-foreground/40"
+            }`}
+          />
+        ) : (
+          <span
+            key={i}
+            className={`h-1 w-5 rounded-full ${i < current ? "bg-accent" : "bg-border"}`}
+          />
+        ),
+      )}
     </div>
   );
 }
@@ -96,23 +121,31 @@ function NiyamVoice() {
   const [language, setLanguage] = useState<Language>("en");
   const [silent, setSilent] = useState(false);
   const [textOpen, setTextOpen] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const [input, setInput] = useState("");
-  const [failures, setFailures] = useState(0);
+  const [, setFailures] = useState(0);
   const [error, setError] = useState("");
   const [familyDraft, setFamilyDraft] = useState(copy.en.familyDraft);
-  const [samplePlaying, setSamplePlaying] = useState<number | null>(null);
   const [isDemo, setIsDemo] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
+  const sourcesRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const sampleGeneration = useRef(0);
   const lastStep = useRef(session.step);
   const t = copy[language];
   const risk = severity(session);
   const fields = captureFields(session);
   const activeField = fields[session.field];
   const summary = useMemo(() => reportSummary(session, language), [session, language]);
+  const activeTab: StepTab =
+    session.step === "start" || session.step === "verify"
+      ? 0
+      : session.step === "guidance" || session.step === "safety"
+        ? 1
+        : session.step === "family"
+          ? 2
+          : 3;
   const onTranscript = useCallback(
     (text: string) => {
       setError("");
@@ -178,8 +211,8 @@ function NiyamVoice() {
                   ? t.reassurance
                   : "";
   useEffect(() => {
-    if (samplePlaying === null && prompt) speak(prompt);
-  }, [prompt, samplePlaying, speak]);
+    if (prompt) speak(prompt);
+  }, [prompt, speak]);
   useEffect(() => {
     if (error === t.speechError) speak(t.speechError);
   }, [error, t, speak]);
@@ -199,25 +232,22 @@ function NiyamVoice() {
   }, [session.step]);
 
   const clear = () => {
-    sampleGeneration.current += 1;
     stopAll();
     dispatch({ type: "reset" });
     setLanguage("en");
     setSilent(false);
     setTextOpen(false);
+    setSourcesOpen(false);
     setInput("");
     setFailures(0);
     setError("");
     setFamilyDraft(copy.en.familyDraft);
-    setSamplePlaying(null);
     setIsDemo(false);
     setCopied(false);
     setCopyError(false);
   };
   const changeLanguage = (next: Language) => {
-    sampleGeneration.current += 1;
     stopAll();
-    setSamplePlaying(null);
     setLanguage(next);
     setError("");
     setInput("");
@@ -226,16 +256,26 @@ function NiyamVoice() {
   const playSample = (index: number) => {
     const sample = demos[index];
     if (!sample) return;
-    const id = ++sampleGeneration.current;
     stopAll();
     setError("");
+    setInput("");
     setIsDemo(true);
-    setSamplePlaying(index);
-    speak(sample.text, sample.locale, () => {
-      if (id !== sampleGeneration.current) return;
-      setSamplePlaying(null);
-      dispatch({ type: "input", text: sample.text });
-    });
+    dispatch({ type: "input", text: sample.text });
+  };
+  const navigateTab = (tab: StepTab) => {
+    stopAll();
+    setError("");
+    setInput("");
+    dispatch({ type: "navigate", tab });
+  };
+  const toggleSourcesFromHeader = () => {
+    const next = !sourcesOpen;
+    setSourcesOpen(next);
+    if (next) {
+      requestAnimationFrame(() => {
+        sourcesRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    }
   };
   const answer = (value: boolean) => {
     stopAll();
@@ -246,8 +286,6 @@ function NiyamVoice() {
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!input.trim()) return;
-    sampleGeneration.current += 1;
-    setSamplePlaying(null);
     stopAll();
     onTranscript(input);
   };
@@ -260,13 +298,27 @@ function NiyamVoice() {
       setCopyError(true);
     }
   };
+  const currentVerifyAnswer =
+    session.step === "verify" ? session.answers[session.question] : undefined;
   const yesNo = (
     <div className="mt-7 grid grid-cols-2 gap-3">
-      <Button variant="choice" size="accessible" onClick={() => answer(true)}>
+      <Button
+        variant="choice"
+        size="accessible"
+        aria-pressed={currentVerifyAnswer === true}
+        className={currentVerifyAnswer === true ? "border-accent bg-secondary/70" : undefined}
+        onClick={() => answer(true)}
+      >
         <Check className="text-accent" />
         {t.yes}
       </Button>
-      <Button variant="choice" size="accessible" onClick={() => answer(false)}>
+      <Button
+        variant="choice"
+        size="accessible"
+        aria-pressed={currentVerifyAnswer === false}
+        className={currentVerifyAnswer === false ? "border-accent bg-secondary/70" : undefined}
+        onClick={() => answer(false)}
+      >
         <X className="text-muted-foreground" />
         {t.no}
       </Button>
@@ -288,7 +340,7 @@ function NiyamVoice() {
   return (
     <main className="niyam-shell">
       <header>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <ShieldMark />
             <div>
@@ -296,16 +348,29 @@ function NiyamVoice() {
               <p className="mt-1 text-[11px] text-muted-foreground">{t.tagline}</p>
             </div>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={clear}
-            title={t.clear}
-            aria-label={t.clear}
-            className="text-muted-foreground hover:bg-secondary"
-          >
-            <RotateCcw className="size-4" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleSourcesFromHeader}
+              aria-expanded={sourcesOpen}
+              aria-controls="official-sources-panel"
+              className="h-8 gap-1.5 px-2.5 text-[11px] text-muted-foreground hover:bg-secondary"
+            >
+              <BookOpen className="size-3.5" />
+              <span>{t.sourcesButton}</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={clear}
+              title={t.clear}
+              aria-label={t.clear}
+              className="text-muted-foreground hover:bg-secondary"
+            >
+              <RotateCcw className="size-4" />
+            </Button>
+          </div>
         </div>
         <p className="mt-4 text-[10px] leading-relaxed text-muted-foreground">
           {t.disclaimer} <span className="whitespace-nowrap">{t.nothingSaved}</span>
@@ -381,14 +446,14 @@ function NiyamVoice() {
         </a>
       </section>
 
-      <nav className="category-scroll mt-6 mb-4" aria-label="Scam categories">
+      <nav className="category-scroll mt-6 mb-3" aria-label="Scam categories">
         {categoryOrder.map((category, index) => (
           <Button
             key={category}
             variant="category"
             size="sm"
             className="h-8 px-3 text-[10px]"
-            disabled={samplePlaying !== null || session.step === "safety"}
+            disabled={session.step === "safety"}
             onClick={() => {
               stopAll();
               setIsDemo(false);
@@ -400,6 +465,26 @@ function NiyamVoice() {
             {t.categories[index]}
           </Button>
         ))}
+      </nav>
+
+      <nav className="step-nav mb-3" aria-label="Step navigation">
+        {t.stepTabs.map((label, index) => {
+          const tab = index as StepTab;
+          const isActive = activeTab === tab;
+          return (
+            <button
+              key={label}
+              type="button"
+              className="step-tab"
+              data-active={isActive}
+              aria-current={isActive ? "step" : undefined}
+              disabled={session.step === "safety"}
+              onClick={() => navigateTab(tab)}
+            >
+              {label}
+            </button>
+          );
+        })}
       </nav>
 
       <section ref={cardRef} className="guidance-card scroll-mt-5" aria-label="Current guidance">
@@ -452,32 +537,17 @@ function NiyamVoice() {
                     variant="sample"
                     className="sample-row gap-2 text-[12px]"
                     onClick={() => playSample(index)}
-                    disabled={samplePlaying !== null}
                   >
                     <span className="grid size-6 place-items-center rounded-full border border-border bg-background">
                       <Play className="size-2.5" />
                     </span>
                     <span>{t.sampleLabels[index]}</span>
                     <span className="ml-auto text-[9px] text-muted-foreground">
-                      {samplePlaying === index ? t.listening : t.sampleLanguages[index]}
+                      {t.sampleLanguages[index]}
                     </span>
                     <ChevronRight className="size-3 text-muted-foreground" />
                   </Button>
                 ))}
-                {samplePlaying !== null && (
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="mt-2 w-full"
-                    onClick={() => {
-                      sampleGeneration.current += 1;
-                      stopSpeaking();
-                      setSamplePlaying(null);
-                    }}
-                  >
-                    {t.stop}
-                  </Button>
-                )}
               </div>
             </>
           )}
@@ -487,7 +557,15 @@ function NiyamVoice() {
                 <p className="text-[10px] font-medium text-muted-foreground">
                   {t.check} · {session.question + 1}/3
                 </p>
-                <StepProgress current={session.question + 1} total={3} />
+                <StepProgress
+                  current={session.question + 1}
+                  total={3}
+                  onSelect={(index) => {
+                    stopAll();
+                    setError("");
+                    dispatch({ type: "question", index });
+                  }}
+                />
               </div>
               <div className="calm-symbol">
                 <ShieldCheck />
@@ -688,7 +766,8 @@ function NiyamVoice() {
                   className="flex-1 whitespace-normal text-sm"
                   onClick={() => {
                     stopListening();
-                    voice.speaking ? stopSpeaking() : speak(summary);
+                    if (voice.speaking) stopSpeaking();
+                    else speak(summary);
                   }}
                 >
                   {voice.speaking ? <Square /> : <Volume2 />}
@@ -722,6 +801,64 @@ function NiyamVoice() {
             </>
           )}
         </div>
+      </section>
+
+      <section ref={sourcesRef} className="sources-accordion mt-4" aria-label={t.sourcesTitle}>
+        <button
+          type="button"
+          className="sources-trigger"
+          aria-expanded={sourcesOpen}
+          aria-controls="official-sources-panel"
+          onClick={() => setSourcesOpen((prev) => !prev)}
+        >
+          <span>{t.sourcesTitle}</span>
+          <ChevronDown
+            className={`size-4 shrink-0 text-muted-foreground transition-transform duration-150 ${
+              sourcesOpen ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+        {sourcesOpen && (
+          <div id="official-sources-panel" className="border-t border-border p-3.5 space-y-2.5">
+            <p className="text-[11px] leading-5 text-muted-foreground">{t.sourcesRuleNote}</p>
+            {t.sourcesCards.map((card) => (
+              <div key={card.title} className="source-card">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-semibold text-foreground">{card.title}</h3>
+                    <p className="mt-0.5 text-[10px] font-medium text-muted-foreground">
+                      {card.authority}
+                    </p>
+                  </div>
+                  <a
+                    href={card.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={card.cta}
+                    className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-accent underline-offset-4 hover:underline"
+                  >
+                    <span>↗</span>
+                  </a>
+                </div>
+                <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground">
+                  {card.summary}{" "}
+                  {card.note && <span className="font-medium text-foreground">{card.note}</span>}
+                </p>
+                <div className="mt-2">
+                  <a
+                    href={card.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-foreground underline-offset-4 hover:underline"
+                  >
+                    {card.authority.split(" — ")[0]}
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <footer className="voice-dock">
@@ -782,7 +919,6 @@ function NiyamVoice() {
           variant="voice"
           size="accessible"
           className="min-h-14 w-full gap-3 text-base"
-          disabled={samplePlaying !== null}
           onClick={() => {
             setError("");
             if (voice.listening) voice.stopListening();

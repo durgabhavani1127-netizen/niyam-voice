@@ -48,11 +48,7 @@ export function classify(text: string): Category {
     )
   )
     return "bank_kyc_or_otp";
-  if (
-    /parcel|courier|fedex|delivery|customs|పార్సిల్|కొరియర్|పార్సెల్|కస్టమ్స్|पार्सल|कूरियर|कस्टम/.test(
-      t,
-    )
-  )
+  if (/parcel|courier|fedex|delivery|customs|పార్సిల్|కొరియర్|పార్సెల్|కస్టమ్స్|पार्सल|कूरियर|कस्टम/.test(t))
     return "parcel_or_courier";
   return "other_or_unsure";
 }
@@ -221,10 +217,13 @@ export function captureFields(session: Pick<Session, "answers">): Field[] {
     ? ["caller", "time", "claim", "amount", "payment"]
     : ["caller", "time", "claim"];
 }
+export type StepTab = 0 | 1 | 2 | 3;
 export type Action =
   | { type: "input"; text: string }
   | { type: "category"; category: Category; label: string }
   | { type: "answer"; value: boolean }
+  | { type: "question"; index: number }
+  | { type: "navigate"; tab: StepTab }
   | { type: "report" }
   | { type: "family" }
   | { type: "skip" }
@@ -245,12 +244,14 @@ function answer(session: Session, value: boolean): Session {
     };
   }
   if (session.step !== "verify") return session;
-  const answers = [...session.answers, value];
+  const answers = [...session.answers];
+  answers[session.question] = value;
+  const nextQuestion = session.question + 1;
   return {
     ...session,
     answers,
-    question: session.question + 1,
-    step: answers.length === 3 ? "guidance" : "verify",
+    question: nextQuestion,
+    step: nextQuestion >= 3 ? "guidance" : "verify",
     invalid: false,
   };
 }
@@ -261,7 +262,8 @@ export function sessionReducer(session: Session, action: Action): Session {
     if (!text) return session;
     const next = { ...session, heard: text, invalid: false };
     if (physicalThreat(text)) return { ...next, step: "safety" };
-    if (session.step === "start") return { ...next, category: classify(text), step: "verify" };
+    if (session.step === "start")
+      return { ...next, category: classify(text), step: "verify", question: 0 };
     if (session.step === "verify" || session.step === "confirm") {
       const value = parseYesNo(text);
       return value === null ? { ...next, invalid: true } : answer(next, value);
@@ -276,6 +278,41 @@ export function sessionReducer(session: Session, action: Action): Session {
   if (action.type === "category") {
     if (session.step === "safety") return session;
     return { ...freshSession(), step: "verify", category: action.category, heard: action.label };
+  }
+  if (action.type === "question") {
+    if (session.step === "safety") return session;
+    const index = Math.max(0, Math.min(2, action.index));
+    return { ...session, step: "verify", question: index, invalid: false };
+  }
+  if (action.type === "navigate") {
+    if (session.step === "safety") return session;
+    if (action.tab === 0) {
+      if (session.step === "start") return session;
+      if (session.step === "verify") {
+        return session.question > 0
+          ? { ...session, question: 0, invalid: false }
+          : { ...session, step: "start", invalid: false };
+      }
+      return session.heard || session.answers.length > 0
+        ? { ...session, step: "verify", question: 0, invalid: false }
+        : { ...session, step: "start", invalid: false };
+    }
+    if (action.tab === 1) {
+      return { ...session, step: "guidance", invalid: false };
+    }
+    if (action.tab === 2) {
+      return { ...session, step: "family", invalid: false };
+    }
+    if (action.tab === 3) {
+      if (session.step === "capture" || session.step === "confirm") {
+        return { ...session, step: "summary", candidate: "", invalid: false };
+      }
+      if (session.step === "summary") {
+        return { ...session, step: "capture", field: 0, candidate: "", invalid: false };
+      }
+      return { ...session, step: "capture", field: 0, candidate: "", invalid: false };
+    }
+    return session;
   }
   if (action.type === "answer") return answer(session, action.value);
   if (action.type === "family")
@@ -298,17 +335,17 @@ export function sessionReducer(session: Session, action: Action): Session {
 export const demos: { category: Category; text: string; locale: string }[] = [
   {
     category: "digital_arrest_or_fake_officer",
-    text: "Main CBI officer bol raha hoon. Aap digital arrest mein hain. Paise transfer karo, warna arrest ho jayega.",
+    text: "Koi khud ko CBI officer bol raha hai, digital arrest ki dhamki de raha hai aur paise maang raha hai.",
     locale: "hi-IN",
   },
   {
     category: "parcel_or_courier",
-    text: "Hello, FedEx nunchi call chestunnam. Mee parcel lo illegal items unnayi. Customs fee pay cheyyandi.",
+    text: "FedEx parcel lo drugs unnai ani evaro video call chesi money adugutunnaru.",
     locale: "te-IN",
   },
   {
     category: "bank_kyc_or_otp",
-    text: "Hello, this is SBI. Your KYC has expired. Share your OTP now or your account will be blocked.",
+    text: "Someone called saying my SBI account will be blocked and asked me to share an OTP.",
     locale: "en-IN",
   },
 ];
