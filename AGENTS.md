@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep incident data in an in-memory reducer only; clearing or reloading must discard the session.
+- Keep safety classification, number parsing, and flow transitions in a pure browser-safe module with concrete rule tests; safety overrides must run before ordinary transitions.
+- Keep translated interface and fixed guidance in a separate dictionary; never generate legal guidance with a model.
+- Isolate browser speech and microphone access in a hook invoked by user interactions; never capture or persist audio.
+- Keep the existing TanStack routing shell and render the entire single-screen experience at `/`; this preserves the platform's SSR bootstrap.
+- Do not consume provider keys from Vite variables; they are public and incompatible with this prototype's no-backend privacy boundary.

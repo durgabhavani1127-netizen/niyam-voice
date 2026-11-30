@@ -9,6 +9,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        emergency: "bg-emergency text-emergency-foreground hover:bg-emergency/90 shadow-none",
+        voice: "bg-primary text-primary-foreground hover:bg-accent shadow-none",
+        choice: "border border-border bg-card text-foreground hover:bg-secondary shadow-none",
+        category:
+          "border border-border bg-transparent text-muted-foreground hover:bg-secondary hover:text-foreground shadow-none",
+        language:
+          "bg-transparent text-muted-foreground hover:text-foreground shadow-none aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm",
+        sample: "justify-start bg-transparent text-accent hover:bg-secondary shadow-none",
         default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
@@ -18,6 +26,7 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
+        accessible: "min-h-13 px-5 py-3 text-base",
         default: "h-9 px-4 py-2",
         sm: "h-8 rounded-md px-3 text-xs",
         lg: "h-10 rounded-md px-8",

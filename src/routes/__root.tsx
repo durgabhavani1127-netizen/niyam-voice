@@ -81,16 +81,25 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "NiyamVoice — A calm next step" },
+      {
+        name: "description",
+        content:
+          "Calm, voice-first guidance for scam calls and cybercrime in India. No account, no saved incident data.",
+      },
+      { property: "og:title", content: "NiyamVoice — A calm next step" },
+      {
+        property: "og:description",
+        content: "Local safety checks and clear next steps for scam calls in India.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Sans+Telugu:wght@400;500;600&display=swap",
+      },
       {
         rel: "stylesheet",
         href: appCss,
