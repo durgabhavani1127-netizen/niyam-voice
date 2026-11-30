@@ -1,22 +1,12 @@
-# niyam-voice
+# NiyamVoice
 
-This project was built with [Lovable](https://lovable.dev).
+A calm, voice-first Indian cybercrime and scam response assistant helping smartphone users assess urgent threats (digital arrest, UPI/OTP fraud, fake parcels, suspicious SMS) in English, Hindi, and Telugu, take immediate protective action, verify official sources, and generate portal-ready summaries for `1930` / `cybercrime.gov.in`.
 
-## Build with Lovable
+> **Disclaimer:** Guidance prototype only. Not legal advice. Nothing is saved or uploaded by default.
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/e0344b55-c6f1-487c-b04a-012fb215298a).
+## Quick Start with Docker (Zero API Keys Required)
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+1. Clone this repository:
+   ```bash
+   git clone [https://github.com/durgabhavani1127-netizen/niyam-voice.git](https://github.com/durgabhavani1127-netizen/niyam-voice.git)
+   cd niyam-voice
